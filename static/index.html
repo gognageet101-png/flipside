@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FLIPSIDE</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0c10;--p:#12161d;--l:#232a36;--tx:#e6ebf2;--d:#8794a8;--a:#ffb347;--b:#4fd1c5;--r:#ff5d73;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:400 14px/1.6 "IBM Plex Mono",ui-monospace,monospace;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:900px;margin:auto;padding:24px 16px 56px}h1{font-size:40px;letter-spacing:-2px;margin:0 0 22px;font-weight:600}
+.card{background:var(--p);border:1px solid var(--l);padding:14px;margin-top:14px}h2{font-size:14px;margin:0 0 10px;color:var(--d);font-weight:400;text-transform:uppercase;letter-spacing:1px}
+button,select{background:var(--p);color:var(--tx);border:1px solid var(--l);padding:10px 14px;font:inherit;border-radius:0;cursor:pointer}
+button:hover{border-color:var(--a);color:var(--a)}button.go{background:var(--a);color:#1a1100;border-color:var(--a);font-weight:600}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
+label{display:block;color:var(--d);font-size:12px}select{width:100%}
+#verdict{font-size:20px;font-weight:600}.bad{color:var(--r)}.ok{color:var(--b)}
+#err{display:none;border:1px solid var(--r);color:var(--r);padding:12px;margin-top:14px}#res{display:none}
+.steps{display:flex;gap:6px;margin-bottom:10px;font-size:12px}.steps span{padding:2px 10px;border:1px solid var(--l);color:var(--d)}.steps .on{border-color:var(--a);color:var(--a)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.cc{border:1px solid var(--l);padding:10px}.cc small{display:block;color:var(--d)}.cc b{display:block;font-size:16px}
+.dim{opacity:.7}#c2c{opacity:.15;transition:opacity .6s}.hi{border-color:var(--a)}
+.key{display:flex;gap:16px;margin:8px 0;font-size:12px}.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-2px}
+.bc{display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding-top:24px}.col{flex:1;min-width:76px}.pair{height:220px;display:flex;align-items:flex-end;gap:4px;border-bottom:1px solid var(--l)}
+.bar{flex:1;position:relative;transition:height .9s cubic-bezier(.4,0,.2,1)}.bar.a{background:var(--a)}.bar.b{background:var(--b)}
+.bar.w::after{content:"wins";position:absolute;top:3px;left:50%;transform:translateX(-50%);font-size:10px;color:#111;font-weight:600}
+.bar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;padding-bottom:3px;transition:opacity .5s}
+.cl{text-align:center;font-size:12px;color:var(--d);margin-top:6px;word-break:break-word}small{color:var(--d)}
+input[type=range]{width:100%;accent-color:var(--a)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>FLIPSIDE</h1>
+<div class="card"><h2>Data</h2><div class="row"><button data-ex="kidney">Kidney stones</button><button data-ex="hospital">Two hospitals</button><button data-ex="abtest">A/B test</button><label style="margin-left:6px">Upload CSV <input type="file" id="file" accept=".csv" style="color:var(--d)"></label></div>
+<div class="sel"><div><label for="o">Outcome</label><select id="o"></select></div><div><label for="t">Compare</label><select id="t"></select></div><div><label for="g">Split by</label><select id="g"></select></div></div>
+<div class="row"><button class="go" id="run">Find the flip</button><button id="scan">Scan columns</button></div><div class="row" id="scr" style="margin-top:10px"></div></div>
+<div id="err" role="alert"></div>
+<div id="res"><div class="card"><div class="steps"><span id="s1" class="on">Overall</span><span id="s2">Groups</span><span id="s3">Same mix</span></div>
+<div id="verdict"></div><div class="cmp"><div class="cc dim" id="k1"></div><div class="cc hi" id="c2c"></div></div>
+<div class="key"><span><i style="background:var(--a)"></i><b id="ka"></b></span><span><i style="background:var(--b)"></i><b id="kb"></b></span></div>
+<div id="c1"></div><small>Taller bar wins. Same mix: both options judged with an equal mix of cases.</small>
+<div style="margin-top:14px"><div id="qt"></div><div class="row" style="margin-top:8px"><button id="yes">Yes</button><button id="no">No</button><button class="go" id="rev">Show answer</button><button id="rst">Reset</button></div><div id="gm" style="margin-top:8px"></div></div></div>
+<div class="card" id="wc"><h2>Why</h2><div id="why"></div><h2 style="margin:16px 0 4px">Where each group went</h2><div id="c2"></div></div>
+<div class="row" style="margin-top:14px"><button id="png">Save image</button><button id="cp">Copy summary</button><small id="cpm"></small></div></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);let csv="",R=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const fmt=v=>R.pct?(v*100).toFixed(1)+"%":v.toFixed(2);
+function bars(sel,cats,A,B,f,mx,hide,mark){$(sel).innerHTML=`<div class="bc">${cats.map((c,i)=>{const h=hide&&i>0,bar=(v,k,o)=>`<div class="bar ${k}${mark&&v>o?" w":""}" data-h="${v/mx*100}" style="height:${h?0:v/mx*100}%"><span style="opacity:${h?0:1}">${f(v)}</span></div>`;return `<div class="col"><div class="pair">${bar(A[i],"a",B[i])}${bar(B[i],"b",A[i])}</div><div class="cl">${esc(c)}</div></div>`}).join("")}</div>`}
+function cols(t){const h=t.split(/\r?\n/)[0].split(",").map(s=>s.trim().replace(/^"|"$/g,""));["o","t","g"].forEach((id,i)=>{$("#"+id).innerHTML=h.map(c=>`<option>${esc(c)}</option>`).join("");$("#"+id).selectedIndex=Math.min(i,h.length-1)})}
+function fail(m){$("#err").style.display="block";$("#err").textContent=m}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-ex]");if(!b)return;$("#err").style.display="none";$("#scr").innerHTML="";try{const r=await fetch("/api/example/"+b.dataset.ex),d=await r.json();if(!r.ok)throw new Error(d.error);csv=d.csv;cols(csv);$("#o").value=d.outcome;$("#t").value=d.treatment;$("#g").value=d.group;run()}catch(x){fail(x.message=="Failed to fetch"?"Run the Flask server first.":x.message)}});
+$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{csv=rd.result;cols(csv);$("#scr").innerHTML=""};rd.readAsText(f)};
+$("#run").onclick=run;
+async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}),d=await r.json();if(!r.ok)throw new Error(d.error);return d}
+async function run(){$("#err").style.display="none";if(!csv)return fail("Pick an example or upload a CSV first.");
+try{R=await post("/api/analyze",{csv,outcome:$("#o").value,treatment:$("#t").value,group:$("#g").value});draw()}catch(x){fail(x.message=="Failed to fetch"?"Run the Flask server first.":x.message)}}
+function win(a,b){return a>b?R.a:R.b}
+function draw(){$("#res").style.display="block";const r=R,G=r.groups,mix=r.mix;
+const cats=[`Overall (n=${r.overall.na+r.overall.nb})`,...G.map(g=>`${g.name} (n=${g.na+g.nb})`),"Same mix"];
+const A=[r.overall.a,...G.map(g=>g.a),r.adjusted.a],B=[r.overall.b,...G.map(g=>g.b),r.adjusted.b],mx=Math.max(...A,...B)*1.18||1;window.cats=cats;window.A=A;window.B=B;
+$("#verdict").innerHTML=r.reversal?'<span class="bad">Flip found</span>':'<span class="ok">No flip</span>';
+$("#ka").textContent=r.a;$("#kb").textContent=r.b;
+const ga=G.filter(g=>g.a>g.b).map(g=>g.name),gb=G.filter(g=>g.b>g.a).map(g=>g.name);
+$("#k1").innerHTML=`<small>Overall</small><b>${esc(win(r.overall.a,r.overall.b))} wins</b>${fmt(r.overall.a)} vs ${fmt(r.overall.b)}`;
+$("#c2c").innerHTML=`<small>Inside groups</small><b>${[ga.length?esc(r.a)+" wins in "+ga.map(esc).join(", "):"",gb.length?esc(r.b)+" wins in "+gb.map(esc).join(", "):""].filter(Boolean).join("<br>")}</b>`;
+$("#c2c").style.opacity=.15;$("#c2c").style.visibility="hidden";$("#verdict").style.visibility="hidden";$("#wc").style.display="none";$("#gm").textContent="";$("#qt").textContent=win(R.overall.a,R.overall.b)+" wins overall. Does it also win inside the groups?";["s1","s2","s3"].forEach((s,i)=>$("#"+s).classList.toggle("on",!i));
+bars("#c1",cats,A,B,fmt,mx,true,true);$("#why").textContent=r.explanation;
+const ms=Object.keys(mix);bars("#c2",ms,ms.map(k=>mix[k].a*100),ms.map(k=>mix[k].b*100),v=>v.toFixed(0)+"%",100,false,false);
+$("#res").scrollIntoView({behavior:"smooth"})}
+function reveal(){$("#c2c").style.visibility="visible";$("#verdict").style.visibility="visible";$("#wc").style.display="block";document.querySelectorAll("#c1 .bar").forEach(b=>{b.style.height=b.dataset.h+"%";b.firstChild.style.opacity=1});$("#c2c").style.opacity=1;$("#s2").classList.add("on");setTimeout(()=>$("#s3").classList.add("on"),900)}
+$("#rev").onclick=()=>R&&reveal();$("#yes").onclick=()=>guess(true);$("#no").onclick=()=>guess(false);
+function guess(v){if(!R)return;reveal();$("#gm").textContent=v===!R.reversal?"You called it.":"The overall number fooled you."}$("#rst").onclick=()=>R&&draw();
+$("#scan").onclick=async()=>{$("#err").style.display="none";if(!csv)return fail("Pick an example or upload a CSV first.");
+try{const d=await post("/api/scan",{csv,outcome:$("#o").value,treatment:$("#t").value});$("#scr").innerHTML=d.length?d.slice(0,8).map(c=>`<button data-split="${esc(c.column)}">${esc(c.column)}${c.reversal?" (flip)":""}</button>`).join(""):"<small>No other columns to test.</small>"}catch(x){fail(x.message=="Failed to fetch"?"Run the Flask server first.":x.message)}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-split]");if(b){$("#g").value=b.dataset.split;run()}});
+$("#png").onclick=()=>{if(!R)return;const c=document.createElement("canvas");c.width=1000;c.height=600;const x=c.getContext("2d"),n=window.A.length,w=880/n,mx=Math.max(...window.A,...window.B)*1.18||1;
+x.fillStyle="#0a0c10";x.fillRect(0,0,1000,600);x.fillStyle="#e6ebf2";x.font="600 26px monospace";x.fillText("FLIPSIDE: "+R.a+" vs "+R.b,40,50);x.fillStyle=R.reversal?"#ff5d73":"#4fd1c5";x.fillText(R.reversal?"Flip found":"No flip",40,90);
+x.font="13px monospace";window.A.forEach((a,i)=>{[[a,"#ffb347"],[window.B[i],"#4fd1c5"]].forEach(([v,col],j)=>{const bw=(w-24)/2,h=v/mx*380,px=60+i*w+j*bw;x.fillStyle=col;x.fillRect(px,520-h,bw-4,h);x.fillStyle="#e6ebf2";x.fillText(fmt(v),px,512-h)});x.fillStyle="#8794a8";x.fillText(window.cats[i].slice(0,Math.floor(w/8)),60+i*w,545)});
+const l=document.createElement("a");l.href=c.toDataURL();l.download="flipside.png";l.click()};
+$("#cp").onclick=async()=>{if(!R)return;const t=`Overall: ${win(R.overall.a,R.overall.b)} wins (${fmt(R.overall.a)} vs ${fmt(R.overall.b)}).\nSplit by ${$("#g").value}: ${win(R.adjusted.a,R.adjusted.b)} wins at an equal mix (${fmt(R.adjusted.a)} vs ${fmt(R.adjusted.b)}).\n${R.reversal?"Flip found: the overall number misleads.":"No flip: the overall number holds."}`;
+try{await navigator.clipboard.writeText(t);$("#cpm").textContent="Copied"}catch(e){prompt("Copy this:",t)}};
+</script></body></html>
